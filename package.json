@@ -1,0 +1,17 @@
+{
+  "name": "dikhao",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Dikhao دکھاؤ: Urdu first presentation app by Qawex Solutions",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev",
+    "icons": "node scripts/make-icons.mjs",
+    "test": "python3 tests/test_b.py"
+  },
+  "devDependencies": {
+    "@tabler/icons": "^3.58.0",
+    "esbuild": "^0.25.0"
+  }
+}
