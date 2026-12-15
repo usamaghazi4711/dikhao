@@ -13,5 +13,8 @@
   "devDependencies": {
     "@tabler/icons": "^3.58.0",
     "esbuild": "^0.25.0"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
   }
 }

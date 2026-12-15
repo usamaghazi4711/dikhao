@@ -4,6 +4,7 @@ import { askText, confirmBox, el, formatWhen, icon, label, showMenu, toast } fro
 import { renderThumb } from "../render/slide.js";
 import { plainText } from "../core/items.js";
 import { ensureAssets } from "../core/assets.js";
+import { templateSection } from "./templates.js";
 
 var homeRoot = null,
   navigate = (e) =>
@@ -195,6 +196,11 @@ async function renderHome(e) {
       ),
     ),
   ),
+    (() => {
+      // Templates sit right after "New deck" (stage c).
+      const first = homeRoot.querySelector(".home-section");
+      if (first) first.after(templateSection(navigate));
+    })(),
     await refreshDeckList());
 }
 function matchesSearch(e) {

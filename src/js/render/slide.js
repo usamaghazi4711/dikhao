@@ -14,12 +14,20 @@ import { el, icon } from "../ui/dom.js";
 import { shapePath, shapeTextInset } from "./shapes.js";
 import { linePoints } from "../core/items.js";
 import { assetUrl, loadAsset } from "../core/assets.js";
+import { mix, patternCss } from "../core/themes.js";
 import { ICON_SET } from "../data/icon-set.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+// Dark slides get light text. A custom background decides by its own colour.
 function isDarkSlide(slide) {
-  return !slide.background && DARK_LAYOUTS.has(slide.layout);
+  const bg = slide.background;
+  if (!bg) return DARK_LAYOUTS.has(slide.layout);
+  if (bg.type === "color") return luminance(bg.color) < 0.4;
+  if (bg.type === "gradient") return luminance(mix(bg.from, bg.to, 0.5)) < 0.4;
+  if (bg.type === "image") return (bg.dim || 0) >= 0.35;
+  if (bg.type === "pattern") return luminance(bg.bg) < 0.4;
+  return false;
 }
 
 // Colours can be theme names ("title", "accent", "text", "muted", "bg") or #hex.
@@ -108,8 +116,10 @@ function slideBackground(deck, slide) {
     bg = slide.background;
   if (bg && bg.type === "color") return bg.color;
   if (bg && bg.type === "gradient") return `linear-gradient(${bg.angle || 135}deg, ${bg.from}, ${bg.to})`;
+  if (bg && bg.type === "pattern") return `${patternCss(bg.pattern, bg.color || "#000000", bg.opacity || 0.16)} repeat, ${bg.bg}`;
+  if (bg && bg.type === "image") return "#1f2d27";
   if (isDarkSlide(slide))
-    return `radial-gradient(ellipse at 88% 8%, rgba(226,194,90,.22), rgba(226,194,90,0) 42%), radial-gradient(ellipse at 6% 100%, rgba(0,0,0,.18), rgba(0,0,0,0) 50%), ${theme.colors.darkBg}`;
+    return `radial-gradient(ellipse at 88% 8%, ${hexA(theme.colors.darkAccent, 0.22)}, ${hexA(theme.colors.darkAccent, 0)} 42%), radial-gradient(ellipse at 6% 100%, rgba(0,0,0,.18), rgba(0,0,0,0) 50%), ${theme.colors.darkBg}`;
   return theme.colors.bg;
 }
 
@@ -130,20 +140,104 @@ function renderSlide(deck, slide, opts = {}) {
       "--accent": themeColor(theme, "accent", dark),
     },
   });
-  if (!dark && !slide.background)
-    node.appendChild(
-      el("div", {
-        class: "slide-bar",
-        style: {
-          background: `linear-gradient(to left, ${theme.colors.title} 0 74%, ${theme.colors.accent} 74% 100%)`,
-        },
-      }),
-    );
+  const bg = slide.background;
+  if (bg && bg.type === "image") node.appendChild(backgroundImage(bg));
+  if (!bg) for (const d of decorations(theme, dark, w, h)) node.appendChild(d);
+  if (theme.logo && theme.logo.asset && !slide.hideLogo) node.appendChild(logoNode(theme.logo, w, h));
   for (const item of slide.items) {
     const n = renderItem(theme, item, dark, mode);
     if (n) node.appendChild(n);
   }
   return node;
+}
+
+function hexA(hex, a) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return `rgba(226,194,90,${a})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// ---------- theme decorations, logo, picture backgrounds ----------
+function deco(style, cls = "") {
+  return el("div", { class: "slide-deco " + cls, "aria-hidden": "true", style });
+}
+
+function cornerSvg(color, size, flip) {
+  const n = el("div", {
+    class: "slide-deco corner",
+    "aria-hidden": "true",
+    style: Object.assign(
+      { width: size + "px", height: size + "px" },
+      flip ? { left: "0", bottom: "0", transform: "rotate(180deg)" } : { right: "0", top: "0" },
+    ),
+  });
+  n.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%"><g fill="none" stroke="${color}" stroke-width="2.4"><path d="M100,8 A92,92 0 0 0 8,100" opacity=".55"/><path d="M100,26 A74,74 0 0 0 26,100" opacity=".35"/><path d="M100,44 A56,56 0 0 0 44,100" opacity=".2"/></g><circle cx="100" cy="0" r="22" fill="${color}" opacity=".18"/></svg>`;
+  return n;
+}
+
+function decorations(theme, dark, w, h) {
+  const c = theme.colors,
+    d = theme.deco || "bar",
+    out = [];
+  if (dark) {
+    if (theme.pattern) out.push(deco({ background: `${patternCss(theme.pattern, c.darkAccent, 0.16)} repeat` }, "fill"));
+    if (d === "corner") out.push(cornerSvg(c.darkAccent, h * 0.36, false), cornerSvg(c.darkAccent, h * 0.36, true));
+    if (d === "frame") out.push(deco({ inset: "26px", border: `3px solid ${c.darkAccent}`, opacity: ".7" }));
+    return out;
+  }
+  if (d === "bar")
+    out.push(el("div", { class: "slide-bar", style: { background: `linear-gradient(to left, ${c.title} 0 74%, ${c.accent} 74% 100%)` } }));
+  if (d === "band")
+    out.push(
+      deco({ right: "0", top: "0", bottom: "0", width: "26px", background: c.title }),
+      deco({ right: "26px", top: "0", bottom: "0", width: "8px", background: c.accent }),
+    );
+  if (d === "corner") out.push(cornerSvg(c.accent, h * 0.3, false), cornerSvg(c.title, h * 0.22, true));
+  if (d === "frame")
+    out.push(deco({ inset: "22px", border: `3px solid ${c.accent}` }), deco({ inset: "32px", border: `1px solid ${c.title}`, opacity: ".5" }));
+  if (d === "pattern") {
+    out.push(deco({ background: `${patternCss(theme.pattern || "girih", c.title, 0.09)} repeat` }, "fill"));
+    out.push(deco({ left: "0", right: "0", bottom: "0", height: "12px", background: `linear-gradient(to left, ${c.title} 0 80%, ${c.accent} 80% 100%)` }));
+  }
+  if (d === "notebook")
+    out.push(
+      deco({ top: Math.round(h * 0.2) + "px", bottom: "0", left: "0", right: "0", background: "repeating-linear-gradient(to bottom, transparent 0 74px, rgba(37,99,235,.18) 74px 76px)" }),
+      deco({ right: "70px", top: "0", bottom: "0", width: "3px", background: c.accent, opacity: ".55" }),
+    );
+  return out;
+}
+
+function logoNode(logo, w) {
+  const size = Math.round(w * (logo.size || 0.1));
+  const pos = logo.pos || "tl";
+  const m = 30;
+  const box = el("div", {
+    class: "slide-logo",
+    "aria-hidden": "true",
+    style: {
+      width: size + "px",
+      height: size + "px",
+      top: pos[0] === "t" ? m + "px" : null,
+      bottom: pos[0] === "b" ? m + "px" : null,
+      left: pos[1] === "l" ? m + "px" : null,
+      right: pos[1] === "r" ? m + "px" : null,
+    },
+  });
+  const url = assetUrl(logo.asset);
+  if (url) box.appendChild(el("img", { src: url, alt: "", draggable: "false" }));
+  else loadAsset(logo.asset);
+  return box;
+}
+
+function backgroundImage(bg) {
+  const box = el("div", { class: "slide-deco fill bg-img", "aria-hidden": "true" });
+  const url = assetUrl(bg.asset);
+  if (url) box.appendChild(el("img", { src: url, alt: "", draggable: "false", style: { objectFit: bg.fit === "contain" ? "contain" : "cover" } }));
+  else loadAsset(bg.asset);
+  if (bg.dim) box.appendChild(el("div", { class: "bg-dim", style: { background: `rgba(0,0,0,${bg.dim})` } }));
+  if (bg.lighten) box.appendChild(el("div", { class: "bg-dim", style: { background: `rgba(255,255,255,${bg.lighten})` } }));
+  return box;
 }
 
 function textNode(st, html, extraClass = "") {
@@ -700,6 +794,8 @@ function renderThumb(deck, slide, width) {
 export {
   contrastText,
   isDarkSlide,
+  luminance,
+  slideBackground,
   renderItem,
   renderSlide,
   renderThumb,

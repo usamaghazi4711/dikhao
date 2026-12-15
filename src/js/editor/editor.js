@@ -53,6 +53,8 @@ import {
 import { addColumn, addRow, deleteColumn, deleteRow, moveCell } from "./table-ops.js";
 import { canHoldText, hasText, plainText } from "../core/items.js";
 import { onAssetLoaded } from "../core/assets.js";
+import { drawBadges, present } from "./show-tab.js";
+import { showActive } from "../present/show.js";
 
 var editorRoot = null,
   navigateTo = (hash) => window.dispatchEvent(new CustomEvent("dikhao:navigate", { detail: hash })),
@@ -98,6 +100,13 @@ function renderEditor(root) {
     icon("circle-help", 20),
   );
   helpBtn.addEventListener("click", () => openHelp("start"));
+  const playBtn = el(
+    "button",
+    { class: "btn btn-play", type: "button", title: "پیش کریں · Present (F5)" },
+    icon("play", 16),
+    label("پیش کریں", "Present"),
+  );
+  playBtn.addEventListener("click", () => present(true));
   const top = el(
     "header",
     { class: "topbar" },
@@ -110,7 +119,7 @@ function renderEditor(root) {
       el("span", { class: "beta" }, "Beta"),
     ),
     renderTabs(),
-    el("div", { class: "top-end" }, titleInput, savePill, helpBtn),
+    el("div", { class: "top-end" }, titleInput, savePill, playBtn, helpBtn),
   );
   const ribbon = el("div", { class: "ribbon" });
   const panel = el("aside", { class: "panel", "aria-label": "سلائیڈیں · Slides" });
@@ -368,6 +377,7 @@ function renderCanvas() {
     );
   fitStage();
   growShapesToText();
+  drawBadges();
   if (editing && itemById(editing)) {
     app.editing = null;
     startEditing(editing, null, null, cell);
@@ -939,7 +949,12 @@ function cycleSelection(step) {
 }
 
 function onEditorKeydown(e) {
-  if (app.view !== "editor" || document.querySelector(".modal-back")) return;
+  if (app.view !== "editor" || document.querySelector(".modal-back") || showActive()) return;
+  if (e.key === "F5" && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    if (app.editing) stopEditing();
+    return present(e.shiftKey);
+  }
   const t = e.target,
     inField = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT"),
     mod = e.ctrlKey || e.metaKey,

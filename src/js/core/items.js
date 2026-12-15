@@ -202,6 +202,7 @@ export function normRot(d) {
 // Every asset (picture) id used in a deck.
 export function deckAssets(deck) {
   const ids = new Set();
+  if (deck.theme && deck.theme.logo && deck.theme.logo.asset) ids.add(deck.theme.logo.asset);
   for (const s of deck.slides) {
     for (const it of s.items) if (it.type === "image" && it.asset) ids.add(it.asset);
     if (s.background && s.background.asset) ids.add(s.background.asset);

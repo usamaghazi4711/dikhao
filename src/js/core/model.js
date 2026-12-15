@@ -644,6 +644,9 @@ function isEmptyHtml(e) {
 }
 
 export {
+  THEMES,
+  makeShape,
+  layoutItems,
   DARK_LAYOUTS,
   FONTS,
   FONT_SIZES,

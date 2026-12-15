@@ -39,6 +39,8 @@ import { openHelp } from "./help.js";
 import { isListening, toggleVoice } from "./voice.js";
 import { iconPicker, insertPicturePicked, shapesGallery, tableGrid } from "./insert.js";
 import { KIND_LABELS, formatKind, formatTab, refreshFormatTab } from "./format-tab.js";
+import { designTab, refreshDesignTab } from "./design.js";
+import { showTab, refreshShowTab, drawBadges } from "./show-tab.js";
 
 var ribbonRoot = null,
   tabsEl = null,
@@ -683,7 +685,9 @@ function viewTab() {
 var TABS = [
   ["home", "بنیادی", "Home", homeTab],
   ["insert", "شامل کریں", "Insert", insertTab],
+  ["design", "ڈیزائن", "Design", designTab],
   ["slide", "سلائیڈ", "Slide", slideTab],
+  ["show", "سلائیڈ شو", "Slide show", showTab],
   ["view", "منظر", "View", viewTab],
   // Shown only while a shape, picture, line, icon or table is selected.
   ["format", "فارمیٹ", "Format", formatTab],
@@ -753,6 +757,8 @@ function renderRibbon() {
   updateFormatTabButton();
   if (activeTab === "format" && !formatKind()) activeTab = "home";
   let e = TABS.find((t) => t[0] === activeTab);
+  app.showTab = activeTab === "show";
+  drawBadges();
   (ribbonRoot.appendChild(
     el(
       "div",
@@ -772,6 +778,8 @@ function refreshRibbon() {
   // The Format tab follows the selection.
   if (updateFormatTabButton() && activeTab === "format") return renderRibbon();
   if (activeTab === "format") refreshFormatTab();
+  if (activeTab === "design") refreshDesignTab();
+  if (activeTab === "show") refreshShowTab();
   let e = formatState(),
     t = (i, o) => refs[i] && refs[i].classList.toggle("on", !!o);
   (t("bold", e.bold), t("italic", e.italic), t("underline", e.underline));
